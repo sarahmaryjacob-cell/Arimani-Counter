@@ -1,0 +1,53 @@
+//IR sensor code
+const int IRSensorPin = 2;     // IR OUT → D2
+const int ledPin      = 13;    // Onboard LED
+
+long count = 0;
+
+// Assume idle HIGH, active LOW (typical IR modules)
+const bool IDLE   = HIGH;
+const bool ACTIVE = LOW;
+
+// Basic anti-double-count
+const unsigned long lockoutMs = 120;  // increase to 150–200 if double-counts
+bool waitingForIdle = false;
+bool lastLevel = IDLE;
+unsigned long lastCountMs = 0;
+
+void setup() {
+  pinMode(IRSensorPin, INPUT); // if output floats, try INPUT_PULLUP and flip logic
+  pinMode(ledPin, OUTPUT);
+  lastLevel = digitalRead(IRSensorPin);
+
+  Serial.begin(9600);
+  Serial.println("IR counter ready");
+}
+
+void loop() {
+  bool level = digitalRead(IRSensorPin);
+  unsigned long now = millis();
+
+  if (waitingForIdle) {
+    if (level == IDLE) waitingForIdle = false;
+    digitalWrite(ledPin, LOW);
+    delay(5);
+    return;
+  }
+
+  if (level == ACTIVE && lastLevel == IDLE) {
+    if (now - lastCountMs >= lockoutMs) {
+      count++;
+      lastCountMs = now;
+      waitingForIdle = true;
+
+      digitalWrite(ledPin, HIGH);
+      Serial.print("Count: ");
+      Serial.println(count);
+    }
+  } else {
+    digitalWrite(ledPin, LOW);
+  }
+
+  lastLevel = level;
+  delay(5);
+}
